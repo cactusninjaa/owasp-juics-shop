@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# PentAF authorized-scope allowlist  (SAFETY GATE)
+# ---------------------------------------------------------------------------
+# Every scan target is validated against this file BEFORE any tool is executed.
+# Anything not listed here is refused. Testing a host you are not authorized to
+# test is illegal — keep this file honest.
+#
+# `host` is matched against the target hostname/IP. Ports are informational.
+# ---------------------------------------------------------------------------
+targets:
+  - name: juice-shop
+    host: juice-shop        # docker-compose service name
+    aliases: ["localhost", "127.0.0.1"]
+    port: 3000
+    base_url: "http://juice-shop:3000"
+    kind: web
+    notes: "OWASP Juice Shop — modern JS/Angular app, rich in business-logic flaws."
+
+  - name: dvwa
+    host: dvwa              # docker-compose service name
+    aliases: ["localhost", "127.0.0.1"]
+    port: 80
+    base_url: "http://dvwa:80"
+    kind: web
+    notes: "Damn Vulnerable Web Application — classic injectable PHP app."
+
+# Global switches
+settings:
+  # Hard refusal of any target not present above. Do not disable for real engagements
+  # without a signed authorization.
+  enforce_allowlist: true
+  # Default per-tool wall-clock timeout (seconds).
+  default_timeout: 900
