@@ -1,0 +1,48 @@
+# One command to bring up the framework + both authorized targets:
+#     docker compose up --build
+# Then open the dashboard at  http://localhost:18091
+#
+# Host ports are overridable so they never clash with services already running on
+# your Kali box. In the CTF lab, :18090 is the Kali desktop and :3000 is the
+# provided Juice Shop — this stack deliberately avoids both. Override inline, e.g.:
+#     PENTAF_UI_PORT=18099 JUICE_PORT=13000 docker compose up
+#
+# The pentaf container always reaches the targets by service name on their INTERNAL
+# ports (juice-shop:3000, dvwa:80) regardless of host mappings — that is exactly
+# what scope.yaml authorizes, so scanning is unaffected by the host ports below.
+services:
+  pentaf:
+    build: .
+    container_name: pentaf
+    ports:
+      - "${PENTAF_UI_PORT:-18091}:8000"
+    environment:
+      # Optional: DVWA session cookie so sqlmap can reach the authenticated SQLi page.
+      # See docs/limitation-proof.md for how to obtain it.
+      - PENTAF_DVWA_COOKIE=${PENTAF_DVWA_COOKIE:-}
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+      - ./scope.yaml:/app/scope.yaml:ro
+    depends_on:
+      - juice-shop
+      - dvwa
+    networks: [pentaf-net]
+
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: juice-shop
+    ports:
+      - "${JUICE_PORT:-13000}:3000"   # browse manually at http://localhost:13000
+    networks: [pentaf-net]
+
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: dvwa
+    ports:
+      - "${DVWA_PORT:-18080}:80"      # browse manually at http://localhost:18080 (admin/password)
+    networks: [pentaf-net]
+
+networks:
+  pentaf-net:
+    driver: bridge

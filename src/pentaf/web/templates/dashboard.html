@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}PentAF — Dashboard{% endblock %}
+{% block content %}
+  <h1>Authorized targets</h1>
+  <div class="grid">
+    {% for t in targets %}
+    <div class="card">
+      <h3>{{ t.name }}</h3>
+      <div class="muted">{{ t.base_url }} · {{ t.kind }}</div>
+      <div class="notes">{{ t.notes }}</div>
+      <form method="post" action="/scans">
+        <input type="hidden" name="target" value="{{ t.name }}">
+        <button class="btn" type="submit">Run scan</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="muted">No targets in scope.yaml.</p>
+    {% endfor %}
+  </div>
+
+  <h2>Recent scans</h2>
+  <table>
+    <thead><tr><th>#</th><th>Target</th><th>Status</th><th>Started</th><th></th></tr></thead>
+    <tbody>
+      {% for s in scans %}
+      <tr>
+        <td>{{ s.id }}</td>
+        <td>{{ s.target_name }}</td>
+        <td><span class="status {{ s.status }}">{{ s.status }}</span></td>
+        <td class="muted">{{ s.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td><a href="/scans/{{ s.id }}">view →</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No scans yet — launch one above.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

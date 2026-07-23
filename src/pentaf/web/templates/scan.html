@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}PentAF — Scan #{{ scan.id }}{% endblock %}
+{% block content %}
+  <h1>Scan #{{ scan.id }} — {{ scan.target_name }}
+    <span class="status {{ scan.status }}" id="scan-status">{{ scan.status }}</span>
+  </h1>
+  <p class="muted">
+    {{ scan.target_host }} · started {{ scan.started_at.strftime('%Y-%m-%d %H:%M UTC') }}
+    · <a href="/scans/{{ scan.id }}/report.html">HTML report</a>
+    · <a href="/scans/{{ scan.id }}/report.json">JSON</a>
+  </p>
+
+  <h2>Pipeline</h2>
+  <div class="card" id="tools" style="padding:0">
+    {% for name, info in progress.items() %}
+    <div class="toolrow" data-tool="{{ name }}">
+      <div><strong>{{ name }}</strong>
+        {% if info.command %}<div class="cmd">{{ info.command }}</div>{% endif %}
+      </div>
+      <div>
+        <span class="status {{ info.status }}">{{ info.status }}</span>
+        {% if info.findings is defined %}<span class="muted"> · {{ info.findings }} findings</span>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="toolrow"><span class="muted">Waiting for tools to start…</span></div>
+    {% endfor %}
+  </div>
+
+  <h2>Findings ({{ findings|length }})</h2>
+  <table id="findings">
+    <thead><tr><th>Sev</th><th>Tool</th><th>Finding</th><th>Location</th></tr></thead>
+    <tbody>
+      {% for f in findings %}
+      <tr>
+        <td><span class="pill {{ f.severity }}">{{ f.severity }}</span></td>
+        <td>{{ f.tool }}</td>
+        <td>{{ f.title }}{% if f.evidence %}<div class="evidence">{{ f.evidence }}</div>{% endif %}</td>
+        <td><code>{{ f.location }}</code></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No findings yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Live progress via SSE while the scan runs; reload once for the final findings table.
+(function () {
+  var status = document.getElementById("scan-status");
+  if (status && (status.textContent.trim() === "done" || status.textContent.trim() === "failed")) return;
+
+  var toolsEl = document.getElementById("tools");
+  var es = new EventSource("/scans/{{ scan.id }}/events");
+
+  function upsertTool(ev) {
+    var row = toolsEl.querySelector('[data-tool="' + ev.tool + '"]');
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "toolrow";
+      row.setAttribute("data-tool", ev.tool);
+      row.innerHTML = '<div><strong>' + ev.tool + '</strong><div class="cmd"></div></div>' +
+                      '<div><span class="status"></span><span class="muted"></span></div>';
+      var waiting = toolsEl.querySelector(".toolrow .muted");
+      if (waiting && toolsEl.children.length === 1) toolsEl.innerHTML = "";
+      toolsEl.appendChild(row);
+    }
+    var st = row.querySelector(".status");
+    st.textContent = ev.status;
+    st.className = "status " + ev.status;
+    if (ev.command) row.querySelector(".cmd").textContent = ev.command;
+    if (typeof ev.findings !== "undefined")
+      row.querySelector(".muted").textContent = " · " + ev.findings + " findings";
+  }
+
+  es.onmessage = function (e) {
+    if (!e.data) return;
+    var ev;
+    try { ev = JSON.parse(e.data); } catch (_) { return; }
+    if (ev.type === "tool") upsertTool(ev);
+    if (ev.type === "scan_status" && status) {
+      status.textContent = ev.status;
+      status.className = "status " + ev.status;
+    }
+    if (ev.type === "end") { es.close(); setTimeout(function(){ location.reload(); }, 800); }
+  };
+  es.onerror = function () { es.close(); };
+})();
+</script>
+{% endblock %}
